@@ -1,0 +1,59 @@
+# -*- coding: utf-8; mode: tcl; tab-width: 4; indent-tabs-mode: nil; c-basic-offset: 4 -*- vim:fenc=utf-8:ft=tcl:et:sw=4:ts=4:sts=4
+
+# This Portfile is updated automatically by scripts/update.sh.
+# Keep the "github.setup" line and the per-arch "checksums" blocks in their
+# current format so the updater can find and rewrite them.
+
+PortSystem          1.0
+PortGroup           github 1.0
+
+github.setup        nolabs-ai nono 0.82.0 v
+github.tarball_from releases
+revision            0
+
+categories          security sysutils
+license             Apache-2
+maintainers         nomaintainer
+platforms           {darwin >= 16}
+
+description         Capability-based sandbox for AI agents and untrusted commands
+long_description    nono provides agent runtime security: zero trust, zero \
+                    setup, zero latency sandboxing for AI coding agents and \
+                    other untrusted processes, built on the native macOS \
+                    Seatbelt sandbox. This port installs the prebuilt \
+                    binary published on GitHub.
+
+homepage            https://nono.sh
+
+# Prebuilt binaries are published for both Intel and Apple Silicon Macs.
+supported_archs     x86_64 arm64
+universal_variant   no
+installs_libs       no
+
+if {${configure.build_arch} eq "arm64"} {
+    set nono_arch   aarch64
+    checksums       rmd160  1caede60bd8d1446a4f7986591af337a4f1b6d9e \
+                    sha256  a11760b1d5e947152d1fdc6497b2aba2e4185061a56390b2f1137c83cef3b5a4 \
+                    size    11154264
+} else {
+    set nono_arch   x86_64
+    checksums       rmd160  3fca68a53bf1ec3875aaf6a4df19cccdd3613752 \
+                    sha256  e3bfed8b5eb7e6332ffc9fc5e88ef72338ea7a9bc8a7f0700479aab395bcf635 \
+                    size    12743542
+}
+
+distname            ${name}-v${version}-${nono_arch}-apple-darwin
+
+# The tarball contains a bare "nono" binary with no top-level directory.
+extract.mkdir       yes
+
+use_configure       no
+build {}
+
+destroot {
+    xinstall -m 0755 ${worksrcpath}/nono ${destroot}${prefix}/bin/nono
+}
+
+test.run            yes
+test.cmd            ${worksrcpath}/nono
+test.target         --version

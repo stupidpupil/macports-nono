@@ -1,0 +1,100 @@
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      portfile-artifact:
+        description: Name of an uploaded artifact containing an updated Portfile to test instead of the committed one.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15-intel
+            arch: x86_64
+          - os: macos-latest
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    env:
+      TREE: /opt/local/var/macports/sources/nono-ports
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use updated Portfile
+        if: inputs.portfile-artifact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.portfile-artifact }}
+          path: security/nono
+
+      - uses: ./.github/actions/setup-macports
+
+      - name: Register this repository as a ports tree
+        run: |
+          set -euo pipefail
+          # Copy to a location readable by the unprivileged "macports" user.
+          sudo mkdir -p "$TREE"
+          sudo rsync -a --delete --exclude .git ./ "$TREE/"
+          conf=/opt/local/etc/macports/sources.conf
+          # Custom trees must be listed before the [default] tree.
+          { echo "file://$TREE"; cat "$conf"; } | sudo tee "$conf.new" >/dev/null
+          sudo mv "$conf.new" "$conf"
+          grep -v '^#' "$conf" | grep .
+          cd "$TREE" && sudo portindex
+
+      - name: Check committed PortIndex is up to date
+        if: inputs.portfile-artifact == ''
+        run: |
+          if ! cmp -s PortIndex "$TREE/PortIndex"; then
+            echo "::error::PortIndex is stale; run 'portindex' in the repository root and commit the result."
+            diff PortIndex "$TREE/PortIndex" || true
+            exit 1
+          fi
+
+      - name: Lint
+        run: port lint --nitpick nono
+
+      - name: Info
+        run: port info nono
+
+      - name: Test
+        run: sudo port -N test nono
+
+      - name: Install
+        run: sudo port -N install nono
+
+      - name: Verify installed binary
+        run: |
+          set -euo pipefail
+          expected="$(port info --version nono | awk '{print $2}')"
+          file /opt/local/bin/nono
+          file /opt/local/bin/nono | grep -q "${{ matrix.arch }}"
+          out="$(/opt/local/bin/nono --version)"
+          echo "$out"
+          grep -qF "$expected" <<<"$out"
+
+      - name: Upload PortIndex
+        if: inputs.portfile-artifact != '' && matrix.arch == 'arm64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: portindex
+          path: |
+            ${{ env.TREE }}/PortIndex
+            ${{ env.TREE }}/PortIndex.quick
+
+      - name: Show logs on failure
+        if: failure()
+        run: |
+          sudo find /opt/local/var/macports/logs -name main.log -exec tail -n 100 {} \; || true

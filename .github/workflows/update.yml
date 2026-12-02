@@ -1,0 +1,81 @@
+name: Update nono
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"  # every 6 hours
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to update to (e.g. 0.82.0). Leave empty for the latest release.
+        required: false
+        default: ""
+
+concurrency:
+  group: update-nono
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: macos-latest
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      version: ${{ steps.update.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Update Portfile
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: scripts/update.sh ${VERSION:+"$VERSION"}
+
+      - name: Show diff
+        run: git diff
+
+      - name: Upload updated Portfile
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: updated-portfile
+          path: security/nono/Portfile
+
+  test:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
+    uses: ./.github/workflows/test.yml
+    with:
+      portfile-artifact: updated-portfile
+
+  commit:
+    needs: [check, test]
+    if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: updated-portfile
+          path: security/nono
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: portindex
+          path: .
+
+      - name: Commit and push
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add security/nono/Portfile PortIndex PortIndex.quick
+          git commit -m "nono: update to ${VERSION}"
+          git push

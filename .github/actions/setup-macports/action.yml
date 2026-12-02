@@ -1,0 +1,39 @@
+name: Set up MacPorts
+description: Install the latest MacPorts release matching the runner's macOS version and sync the default ports tree.
+
+runs:
+  using: composite
+  steps:
+    - name: Install MacPorts
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        major="$(sw_vers -productVersion | cut -d. -f1)"
+        echo "macOS major version: $major ($(uname -m))"
+
+        pkg_url="$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            https://api.github.com/repos/macports/macports-base/releases/latest |
+          python3 -I -c '
+        import json, re, sys
+        major = sys.argv[1]
+        for a in json.load(sys.stdin)["assets"]:
+            if re.fullmatch(r"MacPorts-[\d.]+-" + major + r"-\w+\.pkg", a["name"]):
+                print(a["browser_download_url"]); break
+        ' "$major")"
+        if [[ -z "$pkg_url" ]]; then
+          echo "::error::No MacPorts installer found for macOS $major"
+          exit 1
+        fi
+
+        echo "Downloading $pkg_url"
+        curl -fsSL -o "$RUNNER_TEMP/MacPorts.pkg" "$pkg_url"
+        sudo installer -pkg "$RUNNER_TEMP/MacPorts.pkg" -target /
+
+        echo "/opt/local/bin" >> "$GITHUB_PATH"
+        echo "/opt/local/sbin" >> "$GITHUB_PATH"
+
+    - name: Sync ports tree
+      shell: bash
+      run: sudo /opt/local/bin/port -N sync

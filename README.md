@@ -8,26 +8,32 @@ Both Intel (`x86_64`) and Apple Silicon (`arm64`) are supported, on macOS 10.12 
 ## Installation
 
 ```sh
-# 1. Clone this repository somewhere permanent
-sudo git clone https://github.com/stupidpupil/macports-nono.git /opt/local/var/macports/github.com/stupidpupil/macports-nono
-
-# 2. Add it to sources.conf, ABOVE the line ending in [default]
-sudo sed -i '' '/\[default\]/i\
-file:///opt/local/var/macports/github.com/stupidpupil/macports-nono
-' /opt/local/etc/macports/sources.conf
-
-# 3. Install
+curl -fsSLO https://raw.githubusercontent.com/stupidpupil/macports-nono/main/setup_macports_nono.sh
+less setup_macports_nono.sh   # review it first
+sudo bash setup_macports_nono.sh
 sudo port install nono
 ```
+
+`setup_macports_nono.sh` can safely be run more than once. It:
+
+1. clones this repository to
+   `/opt/local/var/macports/github.com/stupidpupil/macports-nono`, or
+   fast-forwards it if it's already there
+2. makes the checkout owned by `macports:macports`, so MacPorts can read it
+   after dropping privileges
+3. adds `file:///opt/local/var/macports/github.com/stupidpupil/macports-nono`
+   to `/opt/local/etc/macports/sources.conf`, above the `[default]` tree
 
 `PortIndex` is committed, so you don't need to run `portindex` yourself.
 
 ## Upgrading
 
 ```sh
-sudo git -C /opt/local/var/macports/github.com/stupidpupil/macports-nono pull
+sudo port selfupdate   # pulls this tree along with the default one
 sudo port upgrade nono
 ```
+
+Re-running `sudo bash setup_macports_nono.sh` also pulls the latest version.
 
 ## Automatic updates
 

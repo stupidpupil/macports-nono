@@ -28,7 +28,7 @@ jobs:
             arch: arm64
     runs-on: ${{ matrix.os }}
     env:
-      TREE: /opt/local/var/macports/sources/nono-ports
+      TREE: /opt/local/var/macports/github.com/stupidpupil/macports-nono
     steps:
       - uses: actions/checkout@v4
 

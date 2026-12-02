@@ -9,11 +9,11 @@ Both Intel (`x86_64`) and Apple Silicon (`arm64`) are supported, on macOS 10.12 
 
 ```sh
 # 1. Clone this repository somewhere permanent
-sudo git clone https://github.com/<you>/macports-nono.git /opt/local/var/macports/sources/nono-ports
+sudo git clone https://github.com/stupidpupil/macports-nono.git /opt/local/var/macports/github.com/stupidpupil/macports-nono
 
 # 2. Add it to sources.conf, ABOVE the line ending in [default]
 sudo sed -i '' '/\[default\]/i\
-file:///opt/local/var/macports/sources/nono-ports
+file:///opt/local/var/macports/github.com/stupidpupil/macports-nono
 ' /opt/local/etc/macports/sources.conf
 
 # 3. Install
@@ -25,7 +25,7 @@ sudo port install nono
 ## Upgrading
 
 ```sh
-sudo git -C /opt/local/var/macports/sources/nono-ports pull
+sudo git -C /opt/local/var/macports/github.com/stupidpupil/macports-nono pull
 sudo port upgrade nono
 ```
 

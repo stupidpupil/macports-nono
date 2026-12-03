@@ -7,7 +7,7 @@
 PortSystem          1.0
 PortGroup           github 1.0
 
-github.setup        nolabs-ai nono 0.82.0 v
+github.setup        nolabs-ai nono 0.83.0 v
 github.tarball_from releases
 revision            0
 
@@ -32,14 +32,14 @@ installs_libs       no
 
 if {${configure.build_arch} eq "arm64"} {
     set nono_arch   aarch64
-    checksums       rmd160  1caede60bd8d1446a4f7986591af337a4f1b6d9e \
-                    sha256  a11760b1d5e947152d1fdc6497b2aba2e4185061a56390b2f1137c83cef3b5a4 \
-                    size    11154264
+    checksums       rmd160  555f5ded21280c9182d85a3c0546f51c777014cd \
+                    sha256  7a9f09e9384fa8cbb3cf557d3d085791f97e6e83271fc71f92361b16bf50075a \
+                    size    11320958
 } else {
     set nono_arch   x86_64
-    checksums       rmd160  3fca68a53bf1ec3875aaf6a4df19cccdd3613752 \
-                    sha256  e3bfed8b5eb7e6332ffc9fc5e88ef72338ea7a9bc8a7f0700479aab395bcf635 \
-                    size    12743542
+    checksums       rmd160  fa3b38a986e1450a6036fb397d5c8807df72c576 \
+                    sha256  3d3978442b11b2d027e7cd59c602aa65fe3f525236eaad5c2ea858bb4b856bde \
+                    size    12925966
 }
 
 distname            ${name}-v${version}-${nono_arch}-apple-darwin

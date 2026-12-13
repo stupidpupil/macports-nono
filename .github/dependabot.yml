@@ -1,0 +1,13 @@
+version: 2
+updates:
+  # Keep the SHA-pinned actions in .github/workflows (and the composite
+  # action in .github/actions) up to date.
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

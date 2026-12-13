@@ -25,11 +25,11 @@ jobs:
     env:
       TREE: /opt/local/var/macports/github.com/stupidpupil/macports-nono
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Download update patch
         if: inputs.patch-artifact != ''
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.patch-artifact }}
           path: ${{ runner.temp }}/patch
@@ -107,7 +107,7 @@ jobs:
 
       - name: Upload PortIndex
         if: inputs.patch-artifact != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: portindex
           path: |

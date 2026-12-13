@@ -7,8 +7,8 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      portfile-artifact:
-        description: Name of an uploaded artifact containing an updated Portfile to test instead of the committed one.
+      patch-artifact:
+        description: Name of an uploaded artifact containing update.patch to apply before testing.
         type: string
         default: ""
 
@@ -17,27 +17,26 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.arch }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15-intel
-            arch: x86_64
-          - os: macos-latest
-            arch: arm64
-    runs-on: ${{ matrix.os }}
+    # Intel runner only: x86_64 is built, tested and installed natively, and
+    # the arm64 distfile is fetched, checksummed and extracted to check it's
+    # the right architecture. (Running the arm64 binary would need an
+    # Apple Silicon runner.)
+    runs-on: macos-15-intel
     env:
       TREE: /opt/local/var/macports/github.com/stupidpupil/macports-nono
     steps:
       - uses: actions/checkout@v4
 
-      - name: Use updated Portfile
-        if: inputs.portfile-artifact != ''
+      - name: Download update patch
+        if: inputs.patch-artifact != ''
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.portfile-artifact }}
-          path: security/nono
+          name: ${{ inputs.patch-artifact }}
+          path: ${{ runner.temp }}/patch
+
+      - name: Apply update patch
+        if: inputs.patch-artifact != ''
+        run: git apply --verbose "$RUNNER_TEMP/patch/update.patch"
 
       - uses: ./.github/actions/setup-macports
 
@@ -55,7 +54,7 @@ jobs:
           cd "$TREE" && sudo portindex
 
       - name: Check committed PortIndex is up to date
-        if: inputs.portfile-artifact == ''
+        if: inputs.patch-artifact == ''
         run: |
           if ! cmp -s PortIndex "$TREE/PortIndex"; then
             echo "::error::PortIndex is stale; run 'portindex' in the repository root and commit the result."
@@ -69,24 +68,45 @@ jobs:
       - name: Info
         run: port info nono
 
-      - name: Test
-        run: sudo port -N test nono
-
-      - name: Install
-        run: sudo port -N install nono
-
-      - name: Verify installed binary
+      - name: Check arm64 distfile
         run: |
           set -euo pipefail
-          expected="$(port info --version nono | awk '{print $2}')"
+          sudo port -N clean nono
+          sudo port -N extract nono build_arch=arm64
+          work="$(port work nono build_arch=arm64)"
+          bin="$(sudo find "$work" -maxdepth 2 -type f -name nono)"
+          [[ -n "$bin" ]] || { echo "::error::nono binary not found under '$work'"; exit 1; }
+          file "$bin"
+          [[ "$(lipo -archs "$bin")" == arm64 ]]
+          sudo port -N clean nono
+
+      - name: Test (x86_64)
+        run: sudo port -N test nono
+
+      - name: Install (x86_64)
+        run: sudo port -N install nono
+
+      - name: Verify installed files
+        run: |
+          set -euo pipefail
+          expected="$(port -q info --version nono)"
           file /opt/local/bin/nono
-          file /opt/local/bin/nono | grep -q "${{ matrix.arch }}"
+          [[ "$(lipo -archs /opt/local/bin/nono)" == x86_64 ]]
           out="$(/opt/local/bin/nono --version)"
           echo "$out"
           grep -qF "$expected" <<<"$out"
 
+          port contents nono
+          for f in share/bash-completion/completions/nono \
+                   share/zsh/site-functions/_nono \
+                   share/fish/vendor_completions.d/nono.fish; do
+            test -s "/opt/local/$f" || { echo "::error::missing or empty /opt/local/$f"; exit 1; }
+          done
+          bash -n /opt/local/share/bash-completion/completions/nono
+          zsh -n /opt/local/share/zsh/site-functions/_nono
+
       - name: Upload PortIndex
-        if: inputs.portfile-artifact != '' && matrix.arch == 'arm64'
+        if: inputs.patch-artifact != ''
         uses: actions/upload-artifact@v4
         with:
           name: portindex

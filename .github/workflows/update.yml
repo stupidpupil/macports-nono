@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to update to (e.g. 0.82.0). Leave empty for the latest release.
+        description: Version to update to (e.g. 0.83.0). Leave empty for the latest release.
         required: false
         default: ""
 
@@ -19,7 +19,12 @@ permissions:
 
 jobs:
   check:
-    runs-on: macos-latest
+    # Cheap Linux runner: needs only curl, openssl (>= 3.0.7 for rmd160),
+    # python3 and gh, all preinstalled.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
     outputs:
       changed: ${{ steps.update.outputs.changed }}
       version: ${{ steps.update.outputs.version }}
@@ -29,26 +34,28 @@ jobs:
       - name: Update Portfile
         id: update
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
         run: scripts/update.sh ${VERSION:+"$VERSION"}
 
-      - name: Show diff
-        run: git diff
+      - name: Save update as a patch
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          git diff | tee "$RUNNER_TEMP/update.patch"
 
-      - name: Upload updated Portfile
+      - name: Upload patch
         if: steps.update.outputs.changed == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: updated-portfile
-          path: security/nono/Portfile
+          name: update-patch
+          path: ${{ runner.temp }}/update.patch
 
   test:
     needs: check
     if: needs.check.outputs.changed == 'true'
     uses: ./.github/workflows/test.yml
     with:
-      portfile-artifact: updated-portfile
+      patch-artifact: update-patch
 
   commit:
     needs: [check, test]
@@ -61,8 +68,8 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: updated-portfile
-          path: security/nono
+          name: update-patch
+          path: ${{ runner.temp }}/patch
 
       - uses: actions/download-artifact@v4
         with:
@@ -74,6 +81,10 @@ jobs:
           VERSION: ${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
+          # Apply as a patch rather than copying the whole Portfile, so any
+          # Portfile edits pushed since the check job aren't silently lost.
+          # If they conflict, this fails and the next run starts afresh.
+          git apply --verbose "$RUNNER_TEMP/patch/update.patch"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add security/nono/Portfile PortIndex PortIndex.quick
